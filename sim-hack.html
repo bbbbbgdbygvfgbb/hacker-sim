@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Hacker OS v2.0</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        /* Фон Матрицы */
+        #matrix-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Окно терминала */
+        .window {
+            position: relative;
+            z-index: 2;
+            width: 90%;
+            max-width: 750px;
+            height: 500px;
+            background-color: rgba(10, 15, 10, 0.9);
+            border: 1px solid #00ff00;
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(0, 255, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        /* Шапка окна с тремя точками */
+        .window-header {
+            background-color: #1a1f1a;
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #005500;
+        }
+        .dots {
+            display: flex;
+            gap: 8px;
+        }
+        .dot {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+        }
+        .dot.red { background-color: #ff5f56; }
+        .dot.orange { background-color: #ffbd2e; }
+        .dot.green { background-color: #27c93f; }
+        .window-title {
+            color: #88aa88;
+            font-size: 13px;
+            margin-left: 15px;
+        }
+        /* Рабочая область терминала */
+        .terminal-body {
+            padding: 15px;
+            color: #00ff00;
+            font-size: 15px;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        .terminal-body p {
+            margin: 5px 0;
+            line-height: 1.4;
+        }
+        .input-line {
+            display: flex;
+            align-items: center;
+            margin-top: 8px;
+        }
+        .prompt {
+            margin-right: 10px;
+            color: #00cc00;
+            font-weight: bold;
+        }
+        input {
+            background: transparent;
+            border: none;
+            color: #00ff00;
+            font-family: inherit;
+            font-size: inherit;
+            outline: none;
+            width: 100%;
+        }
+        /* Цвета сообщений */
+        .error { color: #ff3333; font-weight: bold; }
+        .success { color: #00ff66; font-weight: bold; text-shadow: 0 0 5px #00ff66; }
+        .info { color: #33ccff; }
+    </style>
+</head>
+<body>
+
+<!-- Канвас для падающих цифр -->
+<canvas id="matrix-canvas"></canvas>
+
+<!-- Окошко терминала -->
+<div class="window" onclick="document.getElementById('command-input').focus()">
+    <div class="window-header">
+        <div class="dots">
+            <span class="dot red"></span>
+            <span class="dot orange"></span>
+            <span class="dot green"></span>
+        </div>
+        <span class="window-title">root@darknet — bash</span>
+    </div>
+
+    <div class="terminal-body" id="terminal-body">
+        <div id="output">
+            <p>=== СИСТЕМА ГОТОВА К РАБОТЕ ===</p>
+            <p class="info">Введи <b>help</b> для просмотра команд.</p>
+        </div>
+        <div class="input-line">
+            <span class="prompt">root@hacker:~#</span>
+            <input type="text" id="command-input" autofocus autocomplete="off">
+        </div>
+    </div>
+</div>
+
+<script>
+    // === 1. АНИМАЦИЯ МАТРИЦЫ НА ФОНЕ ===
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const chars = '0123456789ABCDEF';
+    const fontSize = 16;
+    const columns = canvas.width / fontSize;
+    const drops = Array(Math.floor(columns)).fill(1);
+
+    function drawMatrix() {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#0F0';
+        ctx.font = fontSize + 'px monospace';
+
+        for (let i = 0; i < drops.length; i++) {
+            const text = chars[Math.floor(Math.random() * chars.length)];
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                drops[i] = 0;
+            }
+            drops[i]++;
+        }
+    }
+    setInterval(drawMatrix, 40);
+
+    window.addEventListener('resize', () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    });
+
+    // === 2. ЛОГИКА КОМАНД ТЕРМИНАЛА ===
+    const input = document.getElementById('command-input');
+    const output = document.getElementById('output');
+    const terminalBody = document.getElementById('terminal-body');
+
+    let foundIp = null;     // Хранит найденный IP
+    let isHacked = false;   // Статус взлома
+
+    input.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            const rawCommand = input.value.trim();
+            const command = rawCommand.toLowerCase();
+            
+            if (rawCommand !== '') {
+                printLine(`root@hacker:~# ${rawCommand}`);
+                processCommand(command);
+            }
+            input.value = '';
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+    });
+
+    function printLine(text, className = '') {
+        const p = document.createElement('p');
+        p.innerHTML = text;
+        if (className) p.className = className;
+        output.appendChild(p);
+        terminalBody.scrollTop = terminalBody.scrollHeight;
+    }
+
+    // Генератор случайных чисел нужной длины
+    function randDigits(length) {
+        let res = '';
+        for (let i = 0; i < length; i++) {
+            res += Math.floor(Math.random() * 10);
+        }
+        return res;
+    }
+
+    function processCommand(cmd) {
+        if (cmd === 'help') {
+            printLine('Список команд:<br>' +
+                '- <b>ip seek</b> — найти случайный IP-адрес<br>' +
+                '- <b>hack ip [адрес]</b> — взломать найденный IP<br>' +
+                '- <b>miner</b> — загрузить майнер на взломанный сервер<br>' +
+                '- <b>clear</b> — очистить окно');
+        } 
+        else if (cmd === 'ip seek') {
+            printLine('Сканирование портов...', 'info');
+            setTimeout(() => {
+                // Формат xxx.xx.xx.xx.xx
+                foundIp = `${randDigits(3)}.${randDigits(2)}.${randDigits(2)}.${randDigits(2)}.${randDigits(2)}`;
+                isHacked = false; // Сбрасываем взлом при поиске новой цели
+                printLine(`[+] Найден активный узел: <b>${foundIp}</b>`, 'success');
+            }, 600);
+        } 
+        else if (cmd.startsWith('hack ip')) {
+            const targetIp = cmd.replace('hack ip', '').trim();
+
+            if (!targetIp) {
+                printLine('Укажи IP после команды. Пример: hack ip 123.45.67.89.10', 'error');
+                return;
+            }
+
+            if (foundIp && targetIp === foundIp) {
+                printLine(`Запуск эксплойта против ${targetIp}...`, 'info');
+                setTimeout(() => {
+                    isHacked = true;
+                    printLine('ДОСТУП ПОЛУЧЕН', 'success');
+                }, 1000);
+            } else {
+                printLine(`Не удалось подключиться к ${targetIp}. Сначала найди цель через ip seek.`, 'error');
+            }
+        } 
+        else if (cmd === 'miner') {
+            if (isHacked) {
+                printLine('miner успешно передан', 'success');
+            } else {
+                printLine('ERROR:IP NOR HACK', 'error');
+            }
+        } 
+        else if (cmd === 'clear') {
+            output.innerHTML = '';
+        } 
+        else {
+            printLine(`Неизвестная команда: "${cmd}". Введи help.`, 'error');
+        }
+    }
+</script>
+
+</body>
+</html>
